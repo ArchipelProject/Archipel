@@ -540,7 +540,7 @@ class TNHypervisorNetworks (TNArchipelPlugin):
         """
         try:
             reply = iq.buildReply("result")
-            output = commands.getoutput("brctl show | grep -v -E '^[[:space:]]'")
+            output = commands.getoutput("/usr/sbin/brctl show | grep -v -E '^[[:space:]]'")
             lines = output.split("\n")[1:]
             bridges_names = []
             for line in lines:
