@@ -39,7 +39,7 @@ from archipelcore.archipelHookableEntity import TNHookableEntity
 from archipelcore.archipelPermissionCenter import TNArchipelPermissionCenter
 from archipelcore.archipelRosterQueryableEntity import TNRosterQueryableEntity
 from archipelcore.archipelTaggableEntity import TNTaggableEntity
-from archipelcore.utils import TNArchipelLogger, build_error_iq
+from archipelcore.utils import TNArchipelLogger, build_error_iq, get_default_gateway_interface
 
 import archipelcore.archipelPermissionCenter
 import archipelcore.pubsub
@@ -160,6 +160,8 @@ class TNArchipelEntity (object):
         ip_conf = self.configuration.get("GLOBAL", "machine_ip")
         if ip_conf == "auto":
             self.ipaddr = socket.gethostbyname(socket.gethostname())
+        elif ip_conf == "gateway_interface":
+            self.ipaddr = get_default_gateway_interface()
         else:
             self.ipaddr = ip_conf
 
@@ -474,13 +476,13 @@ class TNArchipelEntity (object):
             TNRosterQueryableEntity.register_handlers(self)
         if isinstance(self, TNFileTransferCapableEntity):
             TNFileTransferCapableEntity.register_handlers(self)
+        for plugin in self.plugins:
+            self.log.info("PLUGIN: registering stanza handler for plugin %s" % plugin["info"]["identifier"])
+            plugin["plugin"].register_handlers()
         self.xmppclient.RegisterHandler('presence', self.process_presence)
         self.xmppclient.RegisterHandler('message', self.process_message, typ="chat")
         self.xmppclient.RegisterHandler('iq', self.process_permission_iq, ns=ARCHIPEL_NS_PERMISSIONS)
         self.xmppclient.RegisterHandler('iq', self.process_subscription_iq, ns=ARCHIPEL_NS_SUBSCRIPTION)
-        for plugin in self.plugins:
-            self.log.info("PLUGIN: registering stanza handler for plugin %s" % plugin["info"]["identifier"])
-            plugin["plugin"].register_handlers()
         self.log.info("handlers registred")
 
     def unregister_handlers(self):
