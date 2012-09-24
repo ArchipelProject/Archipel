@@ -48,9 +48,11 @@
 @import "TNInterfaceController.j"
 @import "TNInterfaceDeviceDataView.j"
 @import "TNVirtualMachineGuestItem.j"
+@import "TNDragDropTableViewDataSource.j"
 
 
 var TNArchipelDefinitionUpdatedNotification             = @"TNArchipelDefinitionUpdatedNotification",
+    TNVirtualMachineDefinitionControllerNotification    = @"TNVirtualMachineDefinitionControllerNotification",
     TNArchipelTypeVirtualMachineControl                 = @"archipel:vm:control",
     TNArchipelTypeVirtualMachineDefinition              = @"archipel:vm:definition",
     TNArchipelTypeVirtualMachineControlXMLDesc          = @"xmldesc",
@@ -58,6 +60,7 @@ var TNArchipelDefinitionUpdatedNotification             = @"TNArchipelDefinition
     TNArchipelTypeVirtualMachineDefinitionUndefine      = @"undefine",
     TNArchipelTypeVirtualMachineDefinitionCapabilities  = @"capabilities",
     TNArchipelPushNotificationDefinitition              = @"archipel:push:virtualmachine:definition",
+    TNDragDropTypeIndex                                 = @"TNDragDropTypeIndex",
     VIR_DOMAIN_NOSTATE                                  =   0,
     VIR_DOMAIN_RUNNING                                  =   1,
     VIR_DOMAIN_BLOCKED                                  =   2,
@@ -184,7 +187,7 @@ var TNArchipelDefinitionUpdatedNotification             = @"TNArchipelDefinition
     CPPredicate                         _consoleFilterPredicate;
     CPString                            _stringXMLDesc;
     TNTableViewDataSource               _characterDevicesDatasource;
-    TNTableViewDataSource               _drivesDatasource;
+    TNDragDropTableViewDataSource       _drivesDatasource;
     TNTableViewDataSource               _graphicDevicesDatasource;
     TNTableViewDataSource               _inputDevicesDatasource;
     TNTableViewDataSource               _nicsDatasource;
@@ -295,7 +298,7 @@ var TNArchipelDefinitionUpdatedNotification             = @"TNArchipelDefinition
     _stringXMLDesc = @"";
 
     // DRIVES
-    _drivesDatasource = [[TNTableViewDataSource alloc] init];
+    _drivesDatasource = [[TNDragDropTableViewDataSource alloc] init];
     [_drivesDatasource setTable:tableDrives];
     [_drivesDatasource setSearchableKeyPaths:[@"type", @"driver.type", @"target.device", @"source.sourceObject", @"target.bus", @"driver.cache"]];
     [[tableDrives tableColumnWithIdentifier:@"self"] setDataView:[dataViewDrivesPrototype duplicate]];
@@ -304,6 +307,7 @@ var TNArchipelDefinitionUpdatedNotification             = @"TNArchipelDefinition
     [tableDrives setDoubleAction:@selector(editDrive:)];
     [tableDrives setSelectionHighlightStyle:CPTableViewSelectionHighlightStyleNone];
     [tableDrives setBackgroundColor:[CPColor colorWithHexString:@"F7F7F7"]];
+    [tableDrives registerForDraggedTypes:[TNDragDropTypeIndex]];
 
     [viewDrivesContainer setBorderedWithHexColor:@"#C0C7D2"];
 
@@ -552,6 +556,7 @@ var TNArchipelDefinitionUpdatedNotification             = @"TNArchipelDefinition
 
     [center addObserver:self selector:@selector(_didUpdatePresence:) name:TNStropheContactPresenceUpdatedNotification object:_entity];
     [center addObserver:self selector:@selector(_didEditDefinition:) name:CPControlTextDidChangeNotification object:fieldMemory];
+    [center addObserver:self selector:@selector(_didEditDefinition:) name:TNVirtualMachineDefinitionControllerNotification object:nil];
 
     [self registerSelector:@selector(_didReceivePush:) forPushNotificationType:TNArchipelPushNotificationDefinitition];
 
@@ -1032,18 +1037,37 @@ var TNArchipelDefinitionUpdatedNotification             = @"TNArchipelDefinition
         capabilities            = [currentSelectedGuest XMLGuest],
         domains                 = [capabilities childrenWithName:@"domain"];
 
-    // strips Tables devices if using XEN
+    // Define what we need to hide by default
+    [fieldBootloader setEnabled:NO];
+    [fieldBootloaderArgs setEnabled:NO];
+    [fieldOSLoader setEnabled:NO];
+
     if ([[domains firstObject] valueForAttribute:@"type"] == TNLibvirtDomainTypeXen)
     {
-        var tablets = [];
-        for (var i = 0; i < [[[_libvirtDomain devices] inputs] count]; i++)
+        if ([[capabilities firstChildWithName:@"os_type"] text] == TNLibvirtDomainOSTypeTypeHVM)
         {
-            var input = [[[_libvirtDomain devices] inputs] objectAtIndex:i];
-            if ([input type] == TNLibvirtDeviceInputTypesTypeTablet)
-                [tablets addObject:input];
+            [fieldOSLoader setEnabled:YES];
         }
 
-        [[[_libvirtDomain devices] inputs] removeObjectsInArray:tablets];
+        if ([[capabilities firstChildWithName:@"os_type"] text] == TNLibvirtDomainOSTypeTypeXen)
+        {
+            // strip tablet from tables
+            var tablets = [];
+            for (var i = 0; i < [[[_libvirtDomain devices] inputs] count]; i++)
+            {
+                var input = [[[_libvirtDomain devices] inputs] objectAtIndex:i];
+                if ([input type] == TNLibvirtDeviceInputTypesTypeTablet)
+                    [tablets addObject:input];
+            }
+            [[[_libvirtDomain devices] inputs] removeObjectsInArray:tablets];
+
+            // show bootloader fields
+            [fieldBootloader setEnabled:YES];
+            [fieldBootloaderArgs setEnabled:YES];
+            // hide unsed ones
+            [buttonBoot setEnabled:NO];
+        }
+
     }
 
     if (domains && [domains count] > 0)
@@ -1234,8 +1258,8 @@ var TNArchipelDefinitionUpdatedNotification             = @"TNArchipelDefinition
     [fieldOSKernel setNeedsDisplay:YES];
     [fieldOSInitrd setNeedsDisplay:YES];
     [fieldOSLoader setNeedsDisplay:YES];
-    [fieldBootloader setNeedsDisplay:YES];
-    [fieldBootloaderArgs setNeedsDisplay:YES];
+    [fieldBootloader setNeedsDisplay:NO];
+    [fieldBootloaderArgs setNeedsDisplay:NO];
 
     [fieldStringXMLDesc setNeedsDisplay:YES];
     [stepperNumberCPUs setNeedsDisplay:YES];
