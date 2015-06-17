@@ -111,8 +111,8 @@ if __name__ == "__main__":
                         metavar="jid@domain")
     parser.add_argument("-u", "--unauthorize",
                         dest="unauthorize",
-                        help="remove an admin JID identified by the item ID",
-                        metavar="jid@domain")
+                        help="remove an admin JID identified by its UUID",
+                        metavar="UUID")
     parser.add_argument("-l", "--list",
                         action="store_true",
                         dest="list",
