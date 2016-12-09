@@ -20,28 +20,42 @@
 @import <StropheCappuccino/TNXMLNode.j>
 
 @import "TNLibvirtBase.j"
-
+@import "TNLibvirDomainFeaturesAPIC.j"
+@import "TNLibvirDomainFeaturesHyperv.j"
 
 TNLibvirtDomainFeaturesPAE      = @"pae";
 TNLibvirtDomainFeaturesACPI     = @"acpi";
-TNLibvirtDomainFeaturesAPIC     = @"apic";
 TNLibvirtDomainFeaturesHAP      = @"hap";
-
+TNLibvirtDomainFeaturesAPIC     = @"apic";
+TNLibvirtDomainFeaturesHyperv   = @"apic";
 
 /*! @ingroup virtualmachinedefinition
     Model for features
 */
 @implementation TNLibvirtDomainFeatures : TNLibvirtBase
 {
-    BOOL    _ACPI   @accessors(getter=isACPI, setter=setACPI:);
-    BOOL    _APIC   @accessors(getter=isAPIC, setter=setAPIC:);
-    BOOL    _HAP    @accessors(getter=isHAP, setter=setHAP:);
-    BOOL    _PAE    @accessors(getter=isPAE, setter=setPAE:);
+    BOOL                          _ACPI   @accessors(getter=isACPI, setter=setACPI:);
+    BOOL                          _HAP    @accessors(getter=isHAP, setter=setHAP:);
+    BOOL                          _PAE    @accessors(getter=isPAE, setter=setPAE:);
+    TNLibvirtDomainFeaturesAPIC   _APIC   @accessors(property=APIC);
+    TNLibvirtDomainFeaturesHyperv _hyperv @accessors(property=hyperv);
 }
 
 
 #pragma mark -
 #pragma mark Initialization
+
+/*! initialize the Disk
+*/
+- (id)init
+{
+    if (self = [super init])
+    {
+        _APIC       = [[TNLibvirtDomainFeaturesAPIC alloc] init];
+    }
+
+    return self;
+}
 
 /*! initialize the object with a given XML node
     @param aNode the node to use
@@ -52,11 +66,13 @@ TNLibvirtDomainFeaturesHAP      = @"hap";
     {
         if ([aNode name] != @"features")
             [CPException raise:@"XML not valid" reason:@"The TNXMLNode provided is not a valid features"];
-
+	
         _ACPI   = [aNode firstChildWithName:@"acpi"] ? YES : NO;
-        _APIC   = [aNode firstChildWithName:@"apic"] ? YES : NO;
         _HAP    = [aNode firstChildWithName:@"hap"] ? YES : NO;
         _PAE    = [aNode firstChildWithName:@"pae"] ? YES : NO;
+
+        _APIC   = [[TNLibvirtDomainFeaturesAPIC alloc] initWithXMLNode:[aNode firstChildWithName:@"apic"]];
+        _hyperv = [[TNLibvirtDomainFeaturesHyperv alloc] initWithXMLNode:[aNode firstChildWithName:@"hyperv"]];
     }
 
     return self;
@@ -71,8 +87,6 @@ TNLibvirtDomainFeaturesHAP      = @"hap";
 */
 - (TNXMLNode)XMLNode
 {
-    var node = [TNXMLNode nodeWithName:@"features"];
-
     if (_PAE)
     {
         [node addChildWithName:@"pae"];
@@ -83,15 +97,19 @@ TNLibvirtDomainFeaturesHAP      = @"hap";
         [node addChildWithName:@"acpi"];
         [node up];
     }
-
+    if (_HAP)
+    {
+        [node addChildWithName:@"hap"];
+        [node up];
+    }
     if (_APIC)
     {
         [node addChildWithName:@"apic"];
         [node up];
     }
-    if (_HAP)
+    if (_hyperv)
     {
-        [node addChildWithName:@"hap"];
+        [node addChildWithName:@"hyperv"];
         [node up];
     }
 
