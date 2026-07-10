@@ -186,5 +186,5 @@ if __name__ == "__main__":
     deployArchipel(DEPLOY_PATH)
     generateAPI(API_PATH)
 
-    os.system("echo \* BUILD SUCESSFULL.")
+    os.system("echo \* BUILD SUCCESSFUL.")
     sys.exit(0)
